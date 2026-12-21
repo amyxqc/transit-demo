@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Transit Planning Assistant</title>
+<meta name="robots" content="noindex, nofollow">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<link rel="icon" href="data:,">
+<style id="gate-style">
+/* The gate in front of the locked demo: one calm card in the page's own colours and type.
+   Light and dark follow the system setting. Inlined into the gate page by the build, and
+   taken away when the demo opens. Text, the field's edge and the focus ring meet WCAG AA
+   contrast on the card and on the page colour in both themes. The only words outside the card,
+   the footer, sit on a plain backing in the page colour, so no dot of the pattern is under them. */
+:root{
+  color-scheme:light;
+  --bg:#eef3f2; --sheet:#ffffff; --panel:#f5f8f7; --ink:#0c2f36; --muted:#52676b; --faint:#7d9195;
+  --line:#dde6e5; --edge:#c6d3d2; --accent:#00795c; --on-accent:#ffffff; --accent-soft:#dff2ec;
+  --stripe:#41b6e6; --warn:#a15c00; --warn-soft:#fbf0dc; --dot:#d3dfde;
+  --sans:"Inter",-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+  --mono:"JetBrains Mono",ui-monospace,"SF Mono",Menlo,Consolas,monospace;
+  --r:6px;
+  --shadow:0 1px 2px rgba(12,47,54,.06),0 6px 20px rgba(12,47,54,.08);
+}
+@media (prefers-color-scheme:dark){
+  :root{
+    color-scheme:dark;
+    --bg:#0a1416; --sheet:#0f1c1f; --panel:#112023; --ink:#e4eeed; --muted:#9db1b3; --faint:#6f8588;
+    --line:#1f3336; --edge:#2b4347; --accent:#3fcba3; --on-accent:#04201a; --accent-soft:#11342d;
+    --warn:#f0b354; --warn-soft:#33270f; --dot:#15272a;
+    --shadow:0 1px 2px rgba(0,0,0,.4),0 8px 24px rgba(0,0,0,.35);
+  }
+}
+*{box-sizing:border-box}
+/* what gate.js hides stays hidden, whatever display its class gives it (the row with the box is a flex row) */
+[hidden]{display:none!important}
+html{height:100%}
+body.gate{margin:0;min-height:100%;display:flex;flex-direction:column;color:var(--ink);font-family:var(--sans);
+  font-size:15px;line-height:1.5;-webkit-font-smoothing:antialiased;background-color:var(--bg);
+  background-image:radial-gradient(var(--dot) 1px,transparent 1.3px);background-size:22px 22px}
+/* the blue stripe under the page's own top bar */
+body.gate::before{content:"";position:fixed;left:0;right:0;top:0;height:3px;background:var(--stripe);z-index:1}
+
+/* The card's top stays put while a line under the box comes or goes (the hint under Forget, a message), so the box
+   never moves under the pointer between two clicks; a taller card grows downward. The top is where the card, centred,
+   sat with the box unticked. svh, where the browser has it, leaves out a phone's toolbars, as the page's height does. */
+.gate-main{flex:1 0 auto;display:flex;align-items:flex-start;justify-content:center;
+  padding:max(64px,calc(50vh - 216px)) 20px 28px;padding-top:max(64px,calc(50svh - 216px))}
+.gate-card{position:relative;width:100%;max-width:440px;padding:32px 32px 26px;background:var(--sheet);
+  border:1px solid var(--edge);border-radius:14px;box-shadow:var(--shadow);overflow:hidden;animation:gate-in .4s ease-out both}
+/* while the code is checked and the demo unpacked, a short bar runs along the top of the card */
+.gate-card::before{content:"";position:absolute;left:0;top:0;width:40%;height:3px;background:var(--accent);
+  opacity:0;transform:translateX(-100%)}
+.gate-card[aria-busy="true"]::before{opacity:1;animation:gate-run 1.2s ease-in-out infinite}
+@keyframes gate-in{from{opacity:0;transform:translateY(6px)}}
+@keyframes gate-run{from{transform:translateX(-100%)}to{transform:translateX(250%)}}
+
+.gate-eyebrow{margin:0 0 10px;font-size:11px;font-weight:650;letter-spacing:.1em;text-transform:uppercase;color:var(--muted)}
+.gate-card h1{margin:0 0 10px;font-size:25px;line-height:1.2;font-weight:700;letter-spacing:-.015em;text-wrap:balance}
+.gate-card h1 .wm1{color:var(--ink)}
+.gate-card h1 .wm2{color:var(--accent)}
+.gate-lead{margin:0 0 24px;font-size:14.5px;color:var(--muted)}
+
+.gate-label{display:block;margin:0 0 6px;font-size:13px;font-weight:650}
+.gate-code{display:block;width:100%;height:46px;margin:0;padding:0 12px;border:1px solid var(--faint);border-radius:var(--r);
+  background:var(--panel);color:var(--ink);font-family:var(--mono);font-size:15px;letter-spacing:.05em;
+  transition:border-color .15s,background-color .15s}
+.gate-code:hover{border-color:var(--muted)}
+.gate-code:focus{outline:2px solid var(--accent);outline-offset:1px;border-color:var(--accent);background:var(--sheet)}
+.gate-code:disabled{opacity:.6}
+.gate-hint{margin:7px 0 0;font-size:12px;color:var(--muted)}
+
+.gate-row{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px 16px;margin:18px 0 20px;font-size:13.5px}
+.gate-check{display:inline-flex;align-items:center;gap:8px;cursor:pointer}
+.gate-check input{width:16px;height:16px;margin:0;accent-color:var(--accent);cursor:pointer}
+.gate-linkbtn{padding:0;border:0;background:none;color:var(--accent);font:inherit;font-size:13px;
+  text-decoration:underline;text-underline-offset:3px;cursor:pointer}
+/* what Forget this device clears, on its own line under the box and the button (gate.js adds it) */
+.gate-forget-hint{flex:1 0 100%;margin:0}
+
+.gate-open{display:block;width:100%;height:46px;margin:0;border:0;border-radius:var(--r);background:var(--accent);
+  color:var(--on-accent);font:inherit;font-size:15px;font-weight:650;cursor:pointer;transition:filter .15s,opacity .15s}
+/* when this device cannot keep anything the row with the box is hidden; the button then keeps a gap above it */
+.gate-row[hidden]+.gate-open{margin-top:20px}
+.gate-open:hover:not(:disabled){filter:brightness(1.07)}
+.gate-open:disabled{opacity:.6;cursor:default}
+
+.gate-msg{margin:0;font-size:13.5px;color:var(--warn)}
+.gate-msg:not(:empty){margin-top:14px;padding:9px 12px;border-radius:var(--r);background:var(--warn-soft)}
+.gate-noscript{margin:14px 0 0;font-size:13.5px;color:var(--warn)}
+
+/* a plain backing in the page's colour, so no dot of the pattern sits under the words or the link */
+.gate-foot{flex:0 0 auto;max-width:620px;margin:0 auto;padding:8px 20px 28px;text-align:center;font-size:12.5px;color:var(--muted);background:var(--bg)}
+.gate-foot a{color:var(--accent)}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+
+@media (max-width:480px){
+  .gate-main{padding:max(40px,calc(50vh - 227px)) 14px 20px;padding-top:max(40px,calc(50svh - 227px))}
+  .gate-card{padding:26px 20px 22px;border-radius:12px}
+  .gate-card h1{font-size:22px}
+}
+@media (prefers-reduced-motion:reduce){
+  .gate-card,.gate-code,.gate-open{animation:none;transition:none}
+  .gate-card[aria-busy="true"]::before{animation:none;width:100%;transform:none;opacity:.6}
+}
+</style>
+</head>
+<body class="gate">
+<main class="gate-main">
+  <section id="gate" class="gate-card" aria-labelledby="gate-title" aria-busy="false">
+    <p class="gate-eyebrow">Private demo</p>
+    <h1 id="gate-title"><span class="wm1">Transit</span> <span class="wm2">Planning Assistant</span></h1>
+    <p class="gate-lead">This demo is shared with invited reviewers. To open it, type the access code you were sent.</p>
+    <form id="gate-form" autocomplete="off" novalidate>
+      <label class="gate-label" for="gate-code">Access code</label>
+      <input id="gate-code" class="gate-code" type="text" autocomplete="off" autocorrect="off" autocapitalize="characters" spellcheck="false" enterkeyhint="go" aria-describedby="gate-hint">
+      <p id="gate-hint" class="gate-hint">Capitals, spaces and dashes do not matter.</p>
+      <div id="gate-keep" class="gate-row">
+        <label class="gate-check"><input id="gate-remember" type="checkbox"> Remember on this device</label>
+        <button id="gate-forget" class="gate-linkbtn" type="button" hidden>Forget this device</button>
+      </div>
+      <button id="gate-open" class="gate-open" type="submit" disabled>Open the demo</button>
+      <p id="gate-msg" class="gate-msg" role="status" aria-live="polite"></p>
+    </form>
+    <noscript><p class="gate-noscript">This page needs JavaScript to open the demo.</p></noscript>
+  </section>
+</main>
+<footer class="gate-foot">An independent, personal project by Amy X. Chen (<a href="mailto:amy_chen@gsd.harvard.edu">amy_chen@gsd.harvard.edu</a>). It is not the work of any public body or transit agency.</footer>
+<script src="gate.js?v=82a5a9fb74d2"></script>
+<script src="sealed.js?v=1f79b15f5213"></script>
+</body>
+</html>
